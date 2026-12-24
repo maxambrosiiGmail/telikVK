@@ -1,5 +1,6 @@
 var redis = require("../lib/redis");
 var secret = require("../lib/secret");
+var getTitle = require("../lib/title");
 
 async function reply(chat, text) {
   await fetch("https://api.telegram.org/bot" + process.env.BOT_TOKEN + "/sendMessage", {
@@ -28,8 +29,9 @@ module.exports = async function (req, res) {
       if (!m) {
         await reply(chat, "Пришли ссылку на видео из VK. /clear очищает список.");
       } else {
-        var title = text.replace(/https?:\/\/\S+/g, "").trim().slice(0, 120) ||
-          "Видео " + new Date().toLocaleString("ru-RU", { timeZone: "Europe/Chisinau" });
+        var name = text.replace(/https?:\/\/\S+/g, "").trim().slice(0, 120) || await getTitle(m[1], m[2]);
+        var date = new Date().toLocaleDateString("ru-RU", { timeZone: "Europe/Chisinau" });
+        var title = "Видео(" + date + ")" + (name ? " - " + name : "");
         var link = "https://vkvideo.ru/video" + m[1] + "_" + m[2];
         await redis(["LPUSH", "videos", JSON.stringify({ title: title, link: link })]);
         await redis(["LTRIM", "videos", "0", "29"]);
