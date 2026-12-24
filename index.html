@@ -10,23 +10,13 @@ button { display: block; width: 100%; margin: 0 0 12px; padding: 20px; font-size
   text-align: left; background: #2a2a2a; color: #fff; border: 4px solid transparent; }
 button:focus { border-color: #4a9eff; }
 iframe { width: 100%; height: 70vh; border: 0; margin-bottom: 16px; background: #000; }
-form { display: flex; margin-bottom: 16px; }
-input { flex: 1; min-width: 0; padding: 18px; font-size: 28px; }
-form button { width: auto; margin: 0 0 0 12px; }
-button img { width: 200px; vertical-align: middle; margin-right: 16px; }
 </style>
 </head>
 <body>
 <div id="player"></div>
-<form id="form"><input id="q" type="search" placeholder="Поиск"><button type="submit">Найти</button></form>
-<div id="status"></div>
+<div id="status">Кинь ссылку боту</div>
 <div id="list"></div>
 <script>
-// Свои видео: название и ссылка из VK Видео
-var videos = [
-  ["Тестовое видео", "https://vkvideo.ru/video-22822305_456241864"]
-];
-
 function play(url) {
   var m = url.match(/(?:video|clip)(-?\d+)_(\d+)/);
   if (!m) return;
@@ -38,46 +28,40 @@ function play(url) {
 
 var list = document.getElementById("list");
 var status = document.getElementById("status");
+var last = "";
 
 function show(items) {
   list.innerHTML = "";
   for (var i = 0; i < items.length; i++) {
     (function (v) {
       var b = document.createElement("button");
-      if (v.image) {
-        var img = document.createElement("img");
-        img.src = v.image;
-        img.alt = "";
-        b.appendChild(img);
-      }
-      b.appendChild(document.createTextNode(v.title + (v.duration ? " (" + v.duration + ")" : "")));
+      b.appendChild(document.createTextNode("Смотреть: " + v.title));
       b.onclick = function () { play(v.link); };
       list.appendChild(b);
     })(items[i]);
   }
 }
 
-document.getElementById("form").onsubmit = function () {
-  var q = document.getElementById("q").value;
-  if (!q) return false;
-  status.innerHTML = "Ищу...";
+// Раз в 5 секунд проверяем, не прислали ли новое видео
+function load() {
   var x = new XMLHttpRequest();
-  x.open("GET", "/api/search?q=" + encodeURIComponent(q));
+  x.open("GET", "/api/videos?t=" + new Date().getTime());
   x.onload = function () {
     var data;
-    try { data = JSON.parse(x.responseText); } catch (e) { data = { error: "Поиск не настроен" }; }
-    var found = data.videos || [];
-    status.textContent = data.error || (found.length ? "" : "Ничего не найдено");
-    show(found);
+    try { data = JSON.parse(x.responseText); } catch (e) { return; }
+    if (data.error) { status.textContent = data.error; return; }
+    status.textContent = data.videos.length ? "" : "Кинь ссылку боту";
+    if (x.responseText !== last) {
+      last = x.responseText;
+      show(data.videos);
+      var first = list.getElementsByTagName("button")[0];
+      if (first) first.focus();
+    }
   };
-  x.onerror = function () { status.innerHTML = "Нет связи"; };
+  x.onloadend = function () { setTimeout(load, 5000); };
   x.send();
-  return false;
-};
-
-var saved = [];
-for (var i = 0; i < videos.length; i++) saved.push({ title: videos[i][0], link: videos[i][1] });
-show(saved);
+}
+load();
 </script>
 </body>
 </html>
