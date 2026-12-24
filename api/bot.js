@@ -18,7 +18,7 @@ module.exports = async function (req, res) {
   var chat = msg.chat.id;
   var text = msg.text || msg.caption || "";
   try {
-    if (String(chat) !== process.env.CHAT_ID) {
+    if (!String(process.env.CHAT_ID || "").split(",").map(function (s) { return s.trim(); }).includes(String(chat))) {
       await reply(chat, "Твой chat id: " + chat + ". Добавь его в CHAT_ID на Vercel и сделай Redeploy.");
     } else if (text === "/clear") {
       await redis(["DEL", "videos"]);
